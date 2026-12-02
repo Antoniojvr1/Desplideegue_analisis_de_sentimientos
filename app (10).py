@@ -84,44 +84,56 @@ if st.button("Analizar Sentimiento"):
         st.warning("Por favor, ingresa un texto para realizar el análisis.")
     else:
         with st.spinner("Analizando matices del lenguaje..."):
-            # El analizador devuelve una lista de diccionarios con las puntuaciones de cada etiqueta
-            resultados_raw = analizador([user_input])[0]
+            res_raw = analizador([user_input])
             
-        # Mapeo interno de etiquetas
-        label_map = {
-            "POS": "Positivo",
-            "NEU": "Neutral",
-            "NEG": "Negativo"
-        }
-        
-        css_map = {
-            "Positivo": "positive-box",
-            "Neutral": "neutral-box",
-            "Negativo": "negative-box"
-        }
+            # Desempaquetado seguro para evitar TypeErrors por diferencias de versiones en Hugging Face
+            if isinstance(res_raw, list) and len(res_raw) > 0:
+                if isinstance(res_raw[0], list):
+                    resultados_raw = res_raw[0]
+                else:
+                    resultados_raw = res_raw
+            else:
+                resultados_raw = []
 
-        # Encontrar el resultado con mayor puntuación
-        mejor_resultado = max(resultados_raw, key=lambda x: x['score'])
-        sentimiento_ganador = label_map.get(mejor_resultado['label'], "Neutral")
-        clase_css = css_map.get(sentimiento_ganador, "neutral-box")
-        confianza_ganadora = mejor_resultado['score']
-        
-        # Mostrar Resultado principal estilizado
-        st.markdown(f'<div class="sentiment-box {clase_css}">Sentimiento Detectado: {sentimiento_ganador} ({confianza_ganadora:.2%})</div>', unsafe_allow_html=True)
-        
-        # Preparar datos para el gráfico de barras
-        datos_grafico = {
-            "Sentimiento": [],
-            "Porcentaje (%)": []
-        }
-        
-        for r in resultados_raw:
-            categoria_traducida = label_map.get(r['label'], r['label'])
-            datos_grafico["Sentimiento"].append(categoria_traducida)
-            datos_grafico["Porcentaje (%)"].append(r['score'] * 100)
+        if not resultados_raw:
+            st.error("Hubo un error al procesar el texto con el modelo de lenguaje.")
+        else:
+            # Mapeo interno de etiquetas
+            label_map = {
+                "POS": "Positivo",
+                "NEU": "Neutral",
+                "NEG": "Negativo"
+            }
             
-        df_grafico = pd.DataFrame(datos_grafico).set_index("Sentimiento")
-        
-        # Mostrar la gráfica en la interfaz
-        st.markdown("### 📊 Desglose de Probabilidades por Categoría")
-        st.bar_chart(df_grafico)
+            css_map = {
+                "Positivo": "positive-box",
+                "Neutral": "neutral-box",
+                "Negativo": "negative-box"
+            }
+
+            # Encontrar de forma segura el resultado con mayor puntuación
+            mejor_resultado = max(resultados_raw, key=lambda x: x.get('score', 0.0))
+            sentimiento_ganador = label_map.get(mejor_resultado.get('label', 'NEU'), "Neutral")
+            clase_css = css_map.get(sentimiento_ganador, "neutral-box")
+            confianza_ganadora = mejor_resultado.get('score', 0.0)
+            
+            # Mostrar Resultado principal estilizado
+            st.markdown(f'<div class="sentiment-box {clase_css}">Sentimiento Detectado: {sentimiento_ganador} ({confianza_ganadora:.2%})</div>', unsafe_allow_html=True)
+            
+            # Preparar datos para el gráfico de barras
+            datos_grafico = {
+                "Sentimiento": [],
+                "Porcentaje (%)": []
+            }
+            
+            for r in resultados_raw:
+                label_key = r.get('label', 'NEU')
+                categoria_traducida = label_map.get(label_key, label_key)
+                datos_grafico["Sentimiento"].append(categoria_traducida)
+                datos_grafico["Porcentaje (%)"].append(r.get('score', 0.0) * 100)
+                
+            df_grafico = pd.DataFrame(datos_grafico).set_index("Sentimiento")
+            
+            # Mostrar la gráfica en la interfaz
+            st.markdown("### 📊 Desglose de Probabilidades por Categoría")
+            st.bar_chart(df_grafico)
