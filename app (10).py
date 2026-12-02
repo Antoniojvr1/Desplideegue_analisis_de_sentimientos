@@ -31,7 +31,7 @@ h1, h2, h3 {
     background-color: #0F4C81 !important;
     color: #FFFFFF !important;
 }
-.sentiment-box {
+.sentiment-box { 
     padding: 20px;
     border-radius: 10px;
     text-align: center;
@@ -116,29 +116,29 @@ if st.button("Analizar Sentimiento"):
             sentimiento_ganador = label_map.get(mejor_resultado.get('label', 'NEU'), "Neutral")
             clase_css = css_map.get(sentimiento_ganador, "neutral-box")
             confianza_ganadora = mejor_resultado.get('score', 0.0)
-            
+
             # Mostrar Resultado principal estilizado
             st.markdown(f'<div class="sentiment-box {clase_css}">Sentimiento Detectado: {sentimiento_ganador} ({confianza_ganadora:.2%})</div>', unsafe_allow_html=True)
-            
+
             # Inicializar los datos del gráfico asegurando que las 3 categorías estén presentes
             probabilidades_sentimientos = {
                 "Positivo": 0.0,
                 "Neutral": 0.0,
                 "Negativo": 0.0
             }
-            
+
             for r in resultados_raw:
                 label_key = r.get('label', 'NEU')
                 categoria_traducida = label_map.get(label_key, label_key)
                 if categoria_traducida in probabilidades_sentimientos:
                     probabilidades_sentimientos[categoria_traducida] = r.get('score', 0.0) * 100
-                
+
             # Convertir a DataFrame para el gráfico
             df_grafico = pd.DataFrame({
                 "Sentimiento": list(probabilidades_sentimientos.keys()),
                 "Porcentaje (%)": list(probabilidades_sentimientos.values())
             }).set_index("Sentimiento")
-            
+
             # Mostrar la gráfica en la interfaz
             st.markdown("### 📊 Desglose de Probabilidades por Categoría")
             st.bar_chart(df_grafico)
