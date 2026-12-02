@@ -1,5 +1,6 @@
 import streamlit as st
 from transformers import pipeline
+import pandas as pd
 
 # Configuración de página
 st.set_page_config(
@@ -61,10 +62,12 @@ st.markdown(css_style, unsafe_allow_html=True)
 # Cargar modelo Transformer de Hugging Face con caché
 @st.cache_resource
 def cargar_pipeline_sentimientos():
+    # Usamos return_all_scores=True para obtener las métricas de las 3 categorías simultáneamente
     return pipeline(
         "sentiment-analysis",
         model="finiteautomata/beto-sentiment-analysis",
-        tokenizer="finiteautomata/beto-sentiment-analysis"
+        tokenizer="finiteautomata/beto-sentiment-analysis",
+        return_all_scores=True
     )
 
 with st.spinner("Cargando el modelo de lenguaje avanzado en español..."):
@@ -81,18 +84,44 @@ if st.button("Analizar Sentimiento"):
         st.warning("Por favor, ingresa un texto para realizar el análisis.")
     else:
         with st.spinner("Analizando matices del lenguaje..."):
-            resultado_raw = analizador([user_input])[0]
+            # El analizador devuelve una lista de diccionarios con las puntuaciones de cada etiqueta
+            resultados_raw = analizador([user_input])[0]
             
+        # Mapeo interno de etiquetas
         label_map = {
-            "POS": ("Positivo", "positive-box"),
-            "NEU": ("Neutral", "neutral-box"),
-            "NEG": ("Negativo", "negative-box")
+            "POS": "Positivo",
+            "NEU": "Neutral",
+            "NEG": "Negativo"
         }
         
-        label_raw = resultado_raw["label"]
-        score = resultado_raw["score"]
-        
-        sentimiento, clase_css = label_map.get(label_raw, ("Desconocido", "neutral-box"))
+        css_map = {
+            "Positivo": "positive-box",
+            "Neutral": "neutral-box",
+            "Negativo": "negative-box"
+        }
+
+        # Encontrar el resultado con mayor puntuación
+        mejor_resultado = max(resultados_raw, key=lambda x: x['score'])
+        sentimiento_ganador = label_map.get(mejor_resultado['label'], "Neutral")
+        clase_css = css_map.get(sentimiento_ganador, "neutral-box")
+        confianza_ganadora = mejor_resultado['score']
         
         # Mostrar Resultado principal estilizado
-        st.markdown(f'<div class="sentiment-box {clase_css}">Sentimiento Detectado: {sentimiento} ({score:.2%})</div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="sentiment-box {clase_css}">Sentimiento Detectado: {sentimiento_ganador} ({confianza_ganadora:.2%})</div>', unsafe_allow_html=True)
+        
+        # Preparar datos para el gráfico de barras
+        datos_grafico = {
+            "Sentimiento": [],
+            "Porcentaje (%)": []
+        }
+        
+        for r in resultados_raw:
+            categoria_traducida = label_map.get(r['label'], r['label'])
+            datos_grafico["Sentimiento"].append(categoria_traducida)
+            datos_grafico["Porcentaje (%)"].append(r['score'] * 100)
+            
+        df_grafico = pd.DataFrame(datos_grafico).set_index("Sentimiento")
+        
+        # Mostrar la gráfica en la interfaz
+        st.markdown("### 📊 Desglose de Probabilidades por Categoría")
+        st.bar_chart(df_grafico)
